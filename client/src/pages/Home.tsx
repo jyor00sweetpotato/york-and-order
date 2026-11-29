@@ -11,6 +11,8 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { format } from "date-fns";
 import { checkTaskNeedsReview } from "@shared/deadline-validation";
 import type { Todo } from "@shared/schema";
+import { IMPACT_LEGEND } from "@/lib/task-sizing";
+import { cn } from "@/lib/utils";
 
 const URGENCY_ORDER: Record<string, number> = {
   "ASAP": 1,
@@ -20,6 +22,16 @@ const URGENCY_ORDER: Record<string, number> = {
   "Eventually": 5,
   "Parking Lot": 6,
 };
+
+// Pending tasks are split into time-horizon panels by their priority category.
+// Categories added later in Settings fall into an "Other" panel.
+const PANELS = [
+  { title: "Today", categories: ["ASAP", "Today"], empty: "Nothing for today." },
+  { title: "This Week", categories: ["This Week"], empty: "Nothing else this week." },
+  { title: "Next Week", categories: ["Next Week"], empty: "Nothing for next week yet." },
+  { title: "Eventually", categories: ["Eventually", "Parking Lot"], empty: "Nothing parked for later." },
+];
+const PANELLED_CATEGORIES = new Set(PANELS.flatMap((p) => p.categories));
 
 export default function Home() {
   const { data: todos, isLoading, error } = useTodos({ status: 'pending' });
@@ -90,6 +102,16 @@ export default function Home() {
       (!todo.deadline || new Date(todo.deadline) >= now) && !taskReviewIds.has(todo.id)
     ));
   }, [filteredTodos, taskReviewIds, sortOrder]);
+
+  const filtersActive = searchQuery !== "" || filterCategory !== "all";
+
+  const panels = useMemo(() => {
+    const groups = PANELS.map((p) => ({ ...p, todos: upcomingTodos.filter((t) => p.categories.includes(t.category)) }));
+    const other = upcomingTodos.filter((t) => !PANELLED_CATEGORIES.has(t.category));
+    if (other.length > 0) groups.push({ title: "Other", categories: [], empty: "", todos: other });
+    // With a search or filter on, empty panels are just noise.
+    return filtersActive ? groups.filter((g) => g.todos.length > 0) : groups;
+  }, [upcomingTodos, filtersActive]);
 
   return (
     <div className="p-6 md:p-10 max-w-5xl mx-auto space-y-8">
@@ -221,18 +243,50 @@ export default function Home() {
           )}
 
           {upcomingTodos.length > 0 && (
-            <div className="space-y-4">
-              <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
-                <ClipboardList className="w-4 h-4" />
-                {overdueTodos.length > 0 ? 'Other Tasks' : 'Pending Tasks'} ({upcomingTodos.length})
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <AnimatePresence>
-                  {upcomingTodos.map((todo) => (
-                    <TodoCard key={todo.id} todo={todo} />
+            <div className="space-y-6" data-testid="section-pending-panels">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
+                  <ClipboardList className="w-4 h-4" />
+                  {overdueTodos.length > 0 ? 'Other Tasks' : 'Pending Tasks'} ({upcomingTodos.length})
+                </h3>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground" data-testid="legend-impact">
+                  <span>Impact bar:</span>
+                  {IMPACT_LEGEND.map((l) => (
+                    <span key={l.label} className="inline-flex items-center gap-1.5">
+                      <span className={cn("inline-block w-5 h-2 border border-black/10", l.className)} />
+                      {l.label}
+                    </span>
                   ))}
-                </AnimatePresence>
+                  <span>No bar = not set</span>
+                </div>
               </div>
+
+              {panels.map((panel) => (
+                <section
+                  key={panel.title}
+                  aria-label={panel.title}
+                  className="border-t-2 border-foreground pt-3 space-y-3"
+                  data-testid={`panel-${panel.title.toLowerCase().replace(/\s+/g, '-')}`}
+                >
+                  <div className="flex items-baseline justify-between gap-2">
+                    <h4 className="text-xl font-display">{panel.title}</h4>
+                    <span className="text-sm text-muted-foreground">
+                      {panel.todos.length} {panel.todos.length === 1 ? 'task' : 'tasks'}
+                    </span>
+                  </div>
+                  {panel.todos.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">{panel.empty}</p>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <AnimatePresence>
+                        {panel.todos.map((todo) => (
+                          <TodoCard key={todo.id} todo={todo} />
+                        ))}
+                      </AnimatePresence>
+                    </div>
+                  )}
+                </section>
+              ))}
             </div>
           )}
         </>

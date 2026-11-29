@@ -28,11 +28,12 @@ import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 
 const categoryColors: Record<string, { bg: string; text: string }> = {
+  // Yellow now means strategic impact (tile color), so category badges stay neutral.
   "ASAP": { bg: "bg-walden-rust-wash", text: "text-walden-rust" },
-  "Today": { bg: "bg-walden-sun", text: "text-walden-ink" },
-  "This Week": { bg: "bg-walden-sun-wash", text: "text-walden-ink" },
-  "Next Week": { bg: "bg-walden-line", text: "text-walden-ink" },
-  "Eventually": { bg: "bg-walden-grey-100", text: "text-walden-grey-700" },
+  "Today": { bg: "bg-card ring-1 ring-inset ring-walden-ink", text: "text-walden-ink" },
+  "This Week": { bg: "bg-card ring-1 ring-inset ring-walden-line", text: "text-walden-ink" },
+  "Next Week": { bg: "bg-card ring-1 ring-inset ring-walden-line", text: "text-walden-ink" },
+  "Eventually": { bg: "bg-card ring-1 ring-inset ring-walden-line", text: "text-walden-grey-700" },
   "Parking Lot": { bg: "bg-card ring-1 ring-inset ring-walden-line", text: "text-walden-grey-700" },
 };
 

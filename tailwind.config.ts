@@ -21,6 +21,8 @@ export default {
           paper: "#f7f7f7",
           sun: "#ffcf0b",
           "sun-wash": "#fff4c7",
+          "sun-mid": "#ffe27a",
+          cream: "#fff8dc",
           rust: "#7e402f",
           "rust-wash": "#f4e7e2",
           line: "#dbd2c5",

@@ -10,14 +10,15 @@ import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
 import { TaskDetailDialog } from "./TaskDetailDialog";
-import { impactLabel, formatHours } from "@/lib/task-sizing";
+import { impactLabel, formatHours, impactBarClass } from "@/lib/task-sizing";
 
 const categoryColors: Record<string, { bg: string; text: string }> = {
+  // Yellow now means strategic impact (tile color), so category badges stay neutral.
   "ASAP": { bg: "bg-walden-rust-wash", text: "text-walden-rust" },
-  "Today": { bg: "bg-walden-sun", text: "text-walden-ink" },
-  "This Week": { bg: "bg-walden-sun-wash", text: "text-walden-ink" },
-  "Next Week": { bg: "bg-walden-line", text: "text-walden-ink" },
-  "Eventually": { bg: "bg-walden-grey-100", text: "text-walden-grey-700" },
+  "Today": { bg: "bg-card ring-1 ring-inset ring-walden-ink", text: "text-walden-ink" },
+  "This Week": { bg: "bg-card ring-1 ring-inset ring-walden-line", text: "text-walden-ink" },
+  "Next Week": { bg: "bg-card ring-1 ring-inset ring-walden-line", text: "text-walden-ink" },
+  "Eventually": { bg: "bg-card ring-1 ring-inset ring-walden-line", text: "text-walden-grey-700" },
   "Parking Lot": { bg: "bg-card ring-1 ring-inset ring-walden-line", text: "text-walden-grey-700" },
 };
 
@@ -42,6 +43,8 @@ export function TodoCard({ todo, needsReview = false }: TodoCardProps) {
   };
 
   const catColor = categoryColors[todo.category] || categoryColors["Today"];
+  const impact = impactLabel(todo.strategicImpact);
+  const impactBar = impactBarClass(todo.strategicImpact);
 
   const getRelatedTaskName = (taskId: number) => {
     return allTodos?.find(t => t.id === taskId)?.title || `Task #${taskId}`;
@@ -89,12 +92,20 @@ export function TodoCard({ todo, needsReview = false }: TodoCardProps) {
       data-testid={`card-todo-${todo.id}`}
       onClick={handleCardClick}
       className={cn(
-        "group relative p-5 rounded-2xl border transition-all duration-300 cursor-pointer",
+        "group relative p-5 rounded-2xl border overflow-hidden transition-all duration-300 cursor-pointer",
         todo.isCompleted 
           ? "bg-secondary/30 border-transparent opacity-75" 
           : "bg-card border-border/60 hover:border-primary/20 hover:shadow-xl hover:shadow-primary/5"
       )}
     >
+      {impact && impactBar && (
+        <div
+          className={cn("-mx-5 -mt-5 mb-4 px-5 py-1 border-b border-black/5 text-[11px] font-medium uppercase tracking-[0.1em] text-walden-ink", impactBar)}
+          data-testid={`bar-impact-${todo.id}`}
+        >
+          {impact} impact
+        </div>
+      )}
       <div className="flex items-start gap-4">
         <div className="pt-1">
           <Checkbox 
@@ -119,7 +130,7 @@ export function TodoCard({ todo, needsReview = false }: TodoCardProps) {
               </Badge>
             )}
             {needsReview && (
-              <Badge variant="secondary" className="text-xs bg-walden-sun-wash text-walden-ink hover:bg-walden-sun-wash flex items-center gap-1">
+              <Badge variant="secondary" className="text-xs bg-card ring-1 ring-inset ring-walden-ink text-walden-ink hover:bg-card flex items-center gap-1">
                 <RefreshCw className="w-3 h-3" />
                 Needs Review
               </Badge>
@@ -128,7 +139,8 @@ export function TodoCard({ todo, needsReview = false }: TodoCardProps) {
 
           {todo.description && (
             <p className={cn(
-              "text-sm text-muted-foreground line-clamp-2 mb-3",
+              "text-sm line-clamp-2 mb-3",
+              "text-muted-foreground",
               todo.isCompleted && "line-through opacity-60"
             )}>
               {todo.description}
@@ -143,12 +155,6 @@ export function TodoCard({ todo, needsReview = false }: TodoCardProps) {
               {todo.category}
             </Badge>
 
-
-            {impactLabel(todo.strategicImpact) && (
-              <Badge variant="outline" className="rounded-lg px-2 py-1 text-xs font-medium border-walden-ink text-walden-ink" data-testid={`badge-impact-${todo.id}`}>
-                {impactLabel(todo.strategicImpact)} impact
-              </Badge>
-            )}
 
             {todo.estimatedHours != null && (
               <span className="text-xs font-medium text-walden-ink px-1" data-testid={`text-hours-${todo.id}`}>
@@ -201,7 +207,7 @@ export function TodoCard({ todo, needsReview = false }: TodoCardProps) {
           variant="ghost"
           size="icon"
           data-testid={`button-delete-${todo.id}`}
-          className="absolute top-4 right-4 text-muted-foreground/40 hover:text-walden-rust hover:bg-walden-rust-wash rounded-xl opacity-0 group-hover:opacity-100 transition-all"
+          className={cn("absolute right-4", impact ? "top-9" : "top-4", "text-muted-foreground/40 hover:text-walden-rust hover:bg-walden-rust-wash rounded-xl opacity-0 group-hover:opacity-100 transition-all")}
           onClick={() => deleteTodo.mutate(todo.id)}
         >
           <Trash2 className="w-4 h-4" />
