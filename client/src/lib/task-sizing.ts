@@ -18,23 +18,22 @@ export function formatHours(hours: number): string {
 }
 
 /**
- * Task tile fill by strategic impact: the brighter the yellow, the higher the impact.
- * Tiles without an impact stay white. Each tile also names its impact in text.
+ * Strip across the top of a task tile, colored by strategic impact: the brighter
+ * the yellow, the higher the impact. It also names the impact in text, and tasks
+ * without an impact get no strip.
  */
-const IMPACT_TILE: Record<StrategicImpact | "none", string> = {
-  high: "bg-walden-sun border-walden-sun",
-  medium: "bg-walden-sun-mid border-walden-sun-mid",
-  low: "bg-walden-cream border-walden-line",
-  none: "bg-card border-border/60",
+const IMPACT_BAR: Record<StrategicImpact, string> = {
+  high: "bg-walden-sun",
+  medium: "bg-walden-sun-mid",
+  low: "bg-walden-cream",
 };
 
-export function impactTileClass(value: string | null | undefined): string {
-  return IMPACT_TILE[(impactLabel(value) ? value : "none") as StrategicImpact | "none"];
+export function impactBarClass(value: string | null | undefined): string | null {
+  return impactLabel(value) ? IMPACT_BAR[value as StrategicImpact] : null;
 }
 
 export const IMPACT_LEGEND = [
-  { label: "High", className: IMPACT_TILE.high },
-  { label: "Medium", className: IMPACT_TILE.medium },
-  { label: "Low", className: IMPACT_TILE.low },
-  { label: "Not set", className: IMPACT_TILE.none },
+  { label: "High", className: IMPACT_BAR.high },
+  { label: "Medium", className: IMPACT_BAR.medium },
+  { label: "Low", className: IMPACT_BAR.low },
 ] as const;

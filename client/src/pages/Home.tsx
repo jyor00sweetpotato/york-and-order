@@ -250,13 +250,14 @@ export default function Home() {
                   {overdueTodos.length > 0 ? 'Other Tasks' : 'Pending Tasks'} ({upcomingTodos.length})
                 </h3>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground" data-testid="legend-impact">
-                  <span>Impact:</span>
+                  <span>Impact bar:</span>
                   {IMPACT_LEGEND.map((l) => (
                     <span key={l.label} className="inline-flex items-center gap-1.5">
-                      <span className={cn("inline-block w-3 h-3 border", l.className)} />
+                      <span className={cn("inline-block w-5 h-2 border border-black/10", l.className)} />
                       {l.label}
                     </span>
                   ))}
+                  <span>No bar = not set</span>
                 </div>
               </div>
 

@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
 import { TaskDetailDialog } from "./TaskDetailDialog";
-import { impactLabel, formatHours, impactTileClass } from "@/lib/task-sizing";
+import { impactLabel, formatHours, impactBarClass } from "@/lib/task-sizing";
 
 const categoryColors: Record<string, { bg: string; text: string }> = {
   // Yellow now means strategic impact (tile color), so category badges stay neutral.
@@ -43,8 +43,8 @@ export function TodoCard({ todo, needsReview = false }: TodoCardProps) {
   };
 
   const catColor = categoryColors[todo.category] || categoryColors["Today"];
-  // Grey text is too faint on the yellow impact tiles; use tints of the ink there instead.
-  const onYellow = !todo.isCompleted && impactLabel(todo.strategicImpact) !== null;
+  const impact = impactLabel(todo.strategicImpact);
+  const impactBar = impactBarClass(todo.strategicImpact);
 
   const getRelatedTaskName = (taskId: number) => {
     return allTodos?.find(t => t.id === taskId)?.title || `Task #${taskId}`;
@@ -92,12 +92,20 @@ export function TodoCard({ todo, needsReview = false }: TodoCardProps) {
       data-testid={`card-todo-${todo.id}`}
       onClick={handleCardClick}
       className={cn(
-        "group relative p-5 rounded-2xl border transition-all duration-300 cursor-pointer",
+        "group relative p-5 rounded-2xl border overflow-hidden transition-all duration-300 cursor-pointer",
         todo.isCompleted 
           ? "bg-secondary/30 border-transparent opacity-75" 
-          : cn(impactTileClass(todo.strategicImpact), "hover:shadow-xl hover:shadow-primary/5")
+          : "bg-card border-border/60 hover:border-primary/20 hover:shadow-xl hover:shadow-primary/5"
       )}
     >
+      {impact && impactBar && (
+        <div
+          className={cn("-mx-5 -mt-5 mb-4 px-5 py-1 border-b border-black/5 text-[11px] font-medium uppercase tracking-[0.1em] text-walden-ink", impactBar)}
+          data-testid={`bar-impact-${todo.id}`}
+        >
+          {impact} impact
+        </div>
+      )}
       <div className="flex items-start gap-4">
         <div className="pt-1">
           <Checkbox 
@@ -132,7 +140,7 @@ export function TodoCard({ todo, needsReview = false }: TodoCardProps) {
           {todo.description && (
             <p className={cn(
               "text-sm line-clamp-2 mb-3",
-              onYellow ? "text-walden-ink/80" : "text-muted-foreground",
+              "text-muted-foreground",
               todo.isCompleted && "line-through opacity-60"
             )}>
               {todo.description}
@@ -148,12 +156,6 @@ export function TodoCard({ todo, needsReview = false }: TodoCardProps) {
             </Badge>
 
 
-            {impactLabel(todo.strategicImpact) && (
-              <Badge variant="outline" className="rounded-lg px-2 py-1 text-xs font-medium border-walden-ink text-walden-ink" data-testid={`badge-impact-${todo.id}`}>
-                {impactLabel(todo.strategicImpact)} impact
-              </Badge>
-            )}
-
             {todo.estimatedHours != null && (
               <span className="text-xs font-medium text-walden-ink px-1" data-testid={`text-hours-${todo.id}`}>
                 Est. {formatHours(todo.estimatedHours)}
@@ -165,14 +167,14 @@ export function TodoCard({ todo, needsReview = false }: TodoCardProps) {
                 "flex items-center text-xs px-2 py-1 rounded-lg",
                 new Date(todo.deadline) < new Date() && !todo.isCompleted
                   ? "bg-walden-rust-wash text-walden-rust font-medium" 
-                  : onYellow ? "text-walden-ink/80 bg-card/70" : "text-muted-foreground bg-secondary/50"
+                  : "text-muted-foreground bg-secondary/50"
               )}>
                 <Calendar className="w-3 h-3 mr-1.5" />
                 {format(new Date(todo.deadline), "MMM d, yyyy")}
               </div>
             )}
             
-            <div className={cn("text-xs flex items-center ml-auto", onYellow ? "text-walden-ink/70" : "text-muted-foreground/60")}>
+            <div className="text-xs text-muted-foreground/60 flex items-center ml-auto">
               <Clock className="w-3 h-3 mr-1" />
               Created {format(new Date(todo.createdAt), "MMM d")}
             </div>
@@ -205,7 +207,7 @@ export function TodoCard({ todo, needsReview = false }: TodoCardProps) {
           variant="ghost"
           size="icon"
           data-testid={`button-delete-${todo.id}`}
-          className="absolute top-4 right-4 text-muted-foreground/40 hover:text-walden-rust hover:bg-walden-rust-wash rounded-xl opacity-0 group-hover:opacity-100 transition-all"
+          className={cn("absolute right-4", impact ? "top-9" : "top-4", "text-muted-foreground/40 hover:text-walden-rust hover:bg-walden-rust-wash rounded-xl opacity-0 group-hover:opacity-100 transition-all")}
           onClick={() => deleteTodo.mutate(todo.id)}
         >
           <Trash2 className="w-4 h-4" />
