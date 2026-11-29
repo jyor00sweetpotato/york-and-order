@@ -10,14 +10,15 @@ import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
 import { TaskDetailDialog } from "./TaskDetailDialog";
-import { impactLabel, formatHours } from "@/lib/task-sizing";
+import { impactLabel, formatHours, impactTileClass } from "@/lib/task-sizing";
 
 const categoryColors: Record<string, { bg: string; text: string }> = {
+  // Yellow now means strategic impact (tile color), so category badges stay neutral.
   "ASAP": { bg: "bg-walden-rust-wash", text: "text-walden-rust" },
-  "Today": { bg: "bg-walden-sun", text: "text-walden-ink" },
-  "This Week": { bg: "bg-walden-sun-wash", text: "text-walden-ink" },
-  "Next Week": { bg: "bg-walden-line", text: "text-walden-ink" },
-  "Eventually": { bg: "bg-walden-grey-100", text: "text-walden-grey-700" },
+  "Today": { bg: "bg-card ring-1 ring-inset ring-walden-ink", text: "text-walden-ink" },
+  "This Week": { bg: "bg-card ring-1 ring-inset ring-walden-line", text: "text-walden-ink" },
+  "Next Week": { bg: "bg-card ring-1 ring-inset ring-walden-line", text: "text-walden-ink" },
+  "Eventually": { bg: "bg-card ring-1 ring-inset ring-walden-line", text: "text-walden-grey-700" },
   "Parking Lot": { bg: "bg-card ring-1 ring-inset ring-walden-line", text: "text-walden-grey-700" },
 };
 
@@ -42,6 +43,8 @@ export function TodoCard({ todo, needsReview = false }: TodoCardProps) {
   };
 
   const catColor = categoryColors[todo.category] || categoryColors["Today"];
+  // Grey text is too faint on the yellow impact tiles; use tints of the ink there instead.
+  const onYellow = !todo.isCompleted && impactLabel(todo.strategicImpact) !== null;
 
   const getRelatedTaskName = (taskId: number) => {
     return allTodos?.find(t => t.id === taskId)?.title || `Task #${taskId}`;
@@ -92,7 +95,7 @@ export function TodoCard({ todo, needsReview = false }: TodoCardProps) {
         "group relative p-5 rounded-2xl border transition-all duration-300 cursor-pointer",
         todo.isCompleted 
           ? "bg-secondary/30 border-transparent opacity-75" 
-          : "bg-card border-border/60 hover:border-primary/20 hover:shadow-xl hover:shadow-primary/5"
+          : cn(impactTileClass(todo.strategicImpact), "hover:shadow-xl hover:shadow-primary/5")
       )}
     >
       <div className="flex items-start gap-4">
@@ -119,7 +122,7 @@ export function TodoCard({ todo, needsReview = false }: TodoCardProps) {
               </Badge>
             )}
             {needsReview && (
-              <Badge variant="secondary" className="text-xs bg-walden-sun-wash text-walden-ink hover:bg-walden-sun-wash flex items-center gap-1">
+              <Badge variant="secondary" className="text-xs bg-card ring-1 ring-inset ring-walden-ink text-walden-ink hover:bg-card flex items-center gap-1">
                 <RefreshCw className="w-3 h-3" />
                 Needs Review
               </Badge>
@@ -128,7 +131,8 @@ export function TodoCard({ todo, needsReview = false }: TodoCardProps) {
 
           {todo.description && (
             <p className={cn(
-              "text-sm text-muted-foreground line-clamp-2 mb-3",
+              "text-sm line-clamp-2 mb-3",
+              onYellow ? "text-walden-ink/80" : "text-muted-foreground",
               todo.isCompleted && "line-through opacity-60"
             )}>
               {todo.description}
@@ -161,14 +165,14 @@ export function TodoCard({ todo, needsReview = false }: TodoCardProps) {
                 "flex items-center text-xs px-2 py-1 rounded-lg",
                 new Date(todo.deadline) < new Date() && !todo.isCompleted
                   ? "bg-walden-rust-wash text-walden-rust font-medium" 
-                  : "text-muted-foreground bg-secondary/50"
+                  : onYellow ? "text-walden-ink/80 bg-card/70" : "text-muted-foreground bg-secondary/50"
               )}>
                 <Calendar className="w-3 h-3 mr-1.5" />
                 {format(new Date(todo.deadline), "MMM d, yyyy")}
               </div>
             )}
             
-            <div className="text-xs text-muted-foreground/60 flex items-center ml-auto">
+            <div className={cn("text-xs flex items-center ml-auto", onYellow ? "text-walden-ink/70" : "text-muted-foreground/60")}>
               <Clock className="w-3 h-3 mr-1" />
               Created {format(new Date(todo.createdAt), "MMM d")}
             </div>
