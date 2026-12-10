@@ -9,6 +9,8 @@ import {
 import { db } from "./db";
 import { eq, desc, and, ne, or, gte, lt, isNull } from "drizzle-orm";
 import { slugify, uniqueSlug } from "@shared/slug";
+import { firstOccurrence, nextOccurrence } from "@shared/recurrence";
+import { getSuggestedCategory } from "@shared/deadline-validation";
 
 export type TodoFilters = {
   status?: 'pending' | 'completed';
@@ -99,7 +101,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createTodo(insertTodo: CreateTodoRequest): Promise<Todo> {
-    const [todo] = await db.insert(todos).values(insertTodo).returning();
+    // A recurring task always has a due date: default to its first occurrence.
+    const values = insertTodo.repeatRule && !insertTodo.deadline
+      ? { ...insertTodo, deadline: firstOccurrence(insertTodo.repeatRule, new Date()) ?? undefined }
+      : insertTodo;
+    const [todo] = await db.insert(todos).values(values).returning();
     return todo;
   }
 
@@ -116,7 +122,47 @@ export class DatabaseStorage implements IStorage {
       .set({ ...updates, ...completedAtUpdate })
       .where(eq(todos.id, id))
       .returning();
+
+    if (updates.isCompleted === true && !existing.isCompleted && updated.repeatRule) {
+      return await this.scheduleNextOccurrence(updated);
+    }
     return updated;
+  }
+
+  /**
+   * Called when a recurring task is completed: creates the next occurrence (same
+   * title, description, impact and hours, due on the rule's next date) unless the
+   * series already has a pending one, e.g. after un-checking and re-checking.
+   * Returns the completed task, with seriesId filled in if it was the first.
+   */
+  private async scheduleNextOccurrence(done: Todo): Promise<Todo> {
+    let completed = done;
+    const seriesId = done.seriesId ?? done.id;
+    if (done.seriesId == null) {
+      [completed] = await db.update(todos).set({ seriesId }).where(eq(todos.id, done.id)).returning();
+    }
+
+    const [pending] = await db.select({ id: todos.id }).from(todos)
+      .where(and(eq(todos.seriesId, seriesId), eq(todos.isCompleted, false), ne(todos.id, done.id)))
+      .limit(1);
+    if (pending) return completed;
+
+    const now = new Date();
+    const next = nextOccurrence(done.repeatRule!, done.deadline ?? now, now);
+    if (!next) return completed;
+
+    await db.insert(todos).values({
+      title: done.title,
+      description: done.description,
+      type: done.type,
+      category: getSuggestedCategory(next, now),
+      deadline: next,
+      strategicImpact: done.strategicImpact,
+      estimatedHours: done.estimatedHours,
+      repeatRule: done.repeatRule,
+      seriesId,
+    });
+    return completed;
   }
 
   async deleteTodo(id: number): Promise<void> {

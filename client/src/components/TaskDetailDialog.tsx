@@ -10,6 +10,8 @@ import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { TaskSizingFields } from "./TaskSizingFields";
+import { TaskRepeatField } from "./TaskRepeatField";
+import { describeRepeatRule } from "@shared/recurrence";
 import { impactLabel, formatHours } from "@/lib/task-sizing";
 import { RelationshipSelector, type PendingRelationship, type PendingDiscussionLink } from "./RelationshipSelector";
 import { validateDeadlineForCategory } from "@shared/deadline-validation";
@@ -23,7 +25,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Trash2, Calendar as CalendarIcon, Clock, Link2, ArrowRight, ArrowLeft, MessageSquare, AlertTriangle, CheckCircle2, Pencil, X } from "lucide-react";
+import { Trash2, Calendar as CalendarIcon, Clock, Link2, ArrowRight, ArrowLeft, MessageSquare, AlertTriangle, CheckCircle2, Pencil, X, Repeat } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 
@@ -88,6 +90,7 @@ export function TaskDetailDialog({ todo, open, onOpenChange }: TaskDetailDialogP
       deadline: todo.deadline ? new Date(todo.deadline) : undefined,
       strategicImpact: todo.strategicImpact as FormData["strategicImpact"],
       estimatedHours: todo.estimatedHours,
+      repeatRule: todo.repeatRule,
     },
   });
 
@@ -104,6 +107,7 @@ export function TaskDetailDialog({ todo, open, onOpenChange }: TaskDetailDialogP
           deadline: todo.deadline ? new Date(todo.deadline) : undefined,
         strategicImpact: todo.strategicImpact as FormData["strategicImpact"],
         estimatedHours: todo.estimatedHours,
+        repeatRule: todo.repeatRule,
       });
       setIsEditing(false);
       setPendingRelationships([]);
@@ -147,6 +151,7 @@ export function TaskDetailDialog({ todo, open, onOpenChange }: TaskDetailDialogP
         category: data.category,
         strategicImpact: data.strategicImpact ?? null,
         estimatedHours: data.estimatedHours ?? null,
+        repeatRule: data.repeatRule ?? null,
         deadline: data.deadline || undefined,
       });
       
@@ -202,6 +207,7 @@ export function TaskDetailDialog({ todo, open, onOpenChange }: TaskDetailDialogP
       deadline: todo.deadline ? new Date(todo.deadline) : undefined,
       strategicImpact: todo.strategicImpact as FormData["strategicImpact"],
       estimatedHours: todo.estimatedHours,
+      repeatRule: todo.repeatRule,
     });
     setIsEditing(false);
     setPendingRelationships([]);
@@ -401,6 +407,8 @@ export function TaskDetailDialog({ todo, open, onOpenChange }: TaskDetailDialogP
 
               <TaskSizingFields control={form.control} />
 
+              <TaskRepeatField />
+
               <FormField
                 control={form.control}
                 name="deadline"
@@ -506,6 +514,13 @@ export function TaskDetailDialog({ todo, open, onOpenChange }: TaskDetailDialogP
               {impactLabel(todo.strategicImpact) && (
                 <Badge variant="outline" className="rounded-lg px-3 py-1.5 text-sm font-medium border-walden-ink text-walden-ink" data-testid="badge-strategic-impact">
                   {impactLabel(todo.strategicImpact)} impact
+                </Badge>
+              )}
+
+              {describeRepeatRule(todo.repeatRule) && (
+                <Badge variant="outline" className="rounded-lg px-3 py-1.5 text-sm font-medium border-walden-line text-walden-ink" data-testid="badge-repeat">
+                  <Repeat className="w-3.5 h-3.5 mr-1.5" />
+                  {describeRepeatRule(todo.repeatRule)}
                 </Badge>
               )}
 

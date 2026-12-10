@@ -10,6 +10,7 @@ import ReportsView from "@/pages/ReportsView";
 import OneOnOnesView from "@/pages/OneOnOnesView";
 import SettingsView from "@/pages/SettingsView";
 import NotFound from "@/pages/not-found";
+import { RecurringCategorySync } from "@/components/RecurringCategorySync";
 import { Menu } from "lucide-react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -55,6 +56,7 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
         <Toaster />
+        <RecurringCategorySync />
         <Router />
     </QueryClientProvider>
   );
