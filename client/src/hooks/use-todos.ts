@@ -116,8 +116,9 @@ export function useTodoStats() {
 export function useTasksNeedingReview() {
   const { data: todos, ...rest } = useTodos({ status: 'pending' });
   
+  // Recurring tasks keep their own priority current (RecurringCategorySync), so they never need review.
   const tasksNeedingReview = (todos || []).filter((todo: Todo) => 
-    checkTaskNeedsReview(todo.deadline ? new Date(todo.deadline) : null, todo.category)
+    !todo.repeatRule && checkTaskNeedsReview(todo.deadline ? new Date(todo.deadline) : null, todo.category)
   );
   
   return {

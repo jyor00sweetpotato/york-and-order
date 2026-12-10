@@ -1,6 +1,7 @@
 import { pgTable, text, serial, integer, timestamp, boolean, doublePrecision } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
+import { REPEAT_RULE_PATTERN } from "./recurrence";
 
 // =============================================================================
 // TODOS
@@ -21,6 +22,10 @@ export const todos = pgTable("todos", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
   strategicImpact: text("strategic_impact"), // 'high' | 'medium' | 'low' | null
   estimatedHours: doublePrecision("estimated_hours"),
+  // Recurring tasks: the rule (see shared/recurrence.ts) and the id shared by every
+  // occurrence in the series (the first task's id). Completing one schedules the next.
+  repeatRule: text("repeat_rule"),
+  seriesId: integer("series_id"),
 });
 
 export const insertTodoSchema = createInsertSchema(todos, {
@@ -35,10 +40,12 @@ export const insertTodoSchema = createInsertSchema(todos, {
     .max(999, "Estimated hours must be 999 or less")
     .nullable()
     .optional(),
+  repeatRule: z.string().regex(REPEAT_RULE_PATTERN, "Invalid repeat rule").nullable().optional(),
 }).omit({
   id: true,
   createdAt: true,
-  completedAt: true
+  completedAt: true,
+  seriesId: true,
 });
 
 export type Todo = typeof todos.$inferSelect;

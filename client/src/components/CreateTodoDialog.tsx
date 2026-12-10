@@ -20,6 +20,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { TaskSizingFields } from "./TaskSizingFields";
+import { TaskRepeatField } from "./TaskRepeatField";
 import { RelationshipSelector, type PendingRelationship, type PendingDiscussionLink } from "./RelationshipSelector";
 
 const formSchema = insertTodoSchema.extend({
@@ -57,6 +58,7 @@ export function CreateTodoDialog() {
       category: "Today",
       strategicImpact: null,
       estimatedHours: null,
+      repeatRule: null,
     },
   });
 
@@ -163,7 +165,7 @@ export function CreateTodoDialog() {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel className="font-semibold">Priority</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger data-testid="select-category" className="rounded-xl bg-secondary border-transparent focus:border-primary/20 focus:bg-white transition-all">
                           <SelectValue placeholder="Select priority" />
@@ -184,6 +186,8 @@ export function CreateTodoDialog() {
             </div>
 
             <TaskSizingFields control={form.control} />
+
+            <TaskRepeatField />
 
             <FormField
               control={form.control}

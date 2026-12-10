@@ -5,12 +5,14 @@ import { useUpdateTodo, useDeleteTodo, useTodos } from "@/hooks/use-todos";
 import { useTaskRelationships, useTaskDiscussionLinks } from "@/hooks/use-relationships";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
-import { Trash2, Calendar, Clock, Link2, ArrowRight, ArrowLeft, MessageSquare, RefreshCw } from "lucide-react";
+import { Trash2, Calendar, Clock, Link2, ArrowRight, ArrowLeft, MessageSquare, RefreshCw, Repeat } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
 import { TaskDetailDialog } from "./TaskDetailDialog";
 import { impactLabel, formatHours, impactBarClass } from "@/lib/task-sizing";
+import { describeRepeatRule, nextOccurrence } from "@shared/recurrence";
+import { useToast } from "@/hooks/use-toast";
 
 const categoryColors: Record<string, { bg: string; text: string }> = {
   // Yellow now means strategic impact (tile color), so category badges stay neutral.
@@ -31,15 +33,24 @@ export function TodoCard({ todo, needsReview = false }: TodoCardProps) {
   const [detailOpen, setDetailOpen] = useState(false);
   const updateTodo = useUpdateTodo();
   const deleteTodo = useDeleteTodo();
+  const { toast } = useToast();
   const { data: allTodos } = useTodos();
   const { data: relationships } = useTaskRelationships(todo.id);
   const { data: discussionLinks } = useTaskDiscussionLinks(todo.id);
 
   const handleToggle = () => {
-    updateTodo.mutate({
-      id: todo.id,
-      isCompleted: !todo.isCompleted,
-    });
+    const completing = !todo.isCompleted;
+    updateTodo.mutate(
+      { id: todo.id, isCompleted: completing },
+      {
+        onSuccess: () => {
+          if (!completing || !todo.repeatRule) return;
+          const now = new Date();
+          const next = nextOccurrence(todo.repeatRule, todo.deadline ? new Date(todo.deadline) : now, now);
+          if (next) toast({ title: "Done", description: `The next one is on your list for ${format(next, "EEEE, MMM d")}.` });
+        },
+      },
+    );
   };
 
   const catColor = categoryColors[todo.category] || categoryColors["Today"];
@@ -155,6 +166,13 @@ export function TodoCard({ todo, needsReview = false }: TodoCardProps) {
               {todo.category}
             </Badge>
 
+
+            {describeRepeatRule(todo.repeatRule) && (
+              <span className="inline-flex items-center gap-1 text-xs text-muted-foreground px-1" data-testid={`text-repeat-${todo.id}`}>
+                <Repeat className="w-3 h-3" />
+                {describeRepeatRule(todo.repeatRule)}
+              </span>
+            )}
 
             {todo.estimatedHours != null && (
               <span className="text-xs font-medium text-walden-ink px-1" data-testid={`text-hours-${todo.id}`}>
