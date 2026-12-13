@@ -3,6 +3,7 @@ import type { Server } from "http";
 import { storage } from "./storage";
 import { api } from "@shared/routes";
 import { z } from "zod";
+import { registerMcp } from "./mcp";
 
 // IDs are Postgres `serial` (int4) columns.
 const MAX_PG_INT = 2147483647;
@@ -57,6 +58,9 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  // Claude connector (MCP); registered before the static catch-all.
+  registerMcp(app);
+
   // =============================================================================
   // STATS
   // =============================================================================
