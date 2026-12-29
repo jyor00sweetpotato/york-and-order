@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, timestamp, boolean, doublePrecision } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, timestamp, boolean, doublePrecision, jsonb } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { REPEAT_RULE_PATTERN } from "./recurrence";
@@ -197,3 +197,32 @@ export const insertTaskDiscussionLinkSchema = createInsertSchema(taskDiscussionL
 
 export type TaskDiscussionLink = typeof taskDiscussionLinks.$inferSelect;
 export type InsertTaskDiscussionLink = z.infer<typeof insertTaskDiscussionLinkSchema>;
+
+// =============================================================================
+// INBOUND EMAILS (email intake log: one row per email received)
+// =============================================================================
+
+export type InboundItemResult = {
+  kind: "task" | "topic";
+  title: string;
+  outcome: "created" | "skipped";
+  id?: number;
+  reason?: string;
+  warnings?: string[];
+};
+
+export const inboundEmails = pgTable("inbound_emails", {
+  id: serial("id").primaryKey(),
+  messageId: text("message_id").notNull().unique(),
+  receivedAt: timestamp("received_at").defaultNow().notNull(),
+  fromAddress: text("from_address"),
+  subject: text("subject"),
+  status: text("status").notNull(), // 'processing' | 'processed' | 'rejected' | 'failed'
+  reason: text("reason"),
+  createdCount: integer("created_count").notNull().default(0),
+  skippedCount: integer("skipped_count").notNull().default(0),
+  results: jsonb("results").$type<{ items: InboundItemResult[]; warnings: string[] }>(),
+});
+
+export type InboundEmail = typeof inboundEmails.$inferSelect;
+export type NewInboundEmail = typeof inboundEmails.$inferInsert;

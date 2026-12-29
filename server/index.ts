@@ -12,13 +12,13 @@ declare module "http" {
   }
 }
 
-app.use(
-  express.json({
-    verify: (req, _res, buf) => {
-      req.rawBody = buf;
-    },
-  }),
-);
+const jsonParser = express.json({
+  verify: (req, _res, buf) => {
+    req.rawBody = buf;
+  },
+});
+// Email intake (/inbound/...) parses its own, larger bodies.
+app.use((req, res, next) => (req.path.startsWith("/inbound/") ? next() : jsonParser(req, res, next)));
 
 app.use(express.urlencoded({ extended: false }));
 
