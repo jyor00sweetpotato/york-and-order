@@ -4,7 +4,8 @@ import {
   discussionItems, type DiscussionItem, type InsertDiscussionItem,
   settings, type Setting, type InsertSetting,
   taskRelationships, type TaskRelationship, type InsertTaskRelationship,
-  taskDiscussionLinks, type TaskDiscussionLink, type InsertTaskDiscussionLink
+  taskDiscussionLinks, type TaskDiscussionLink, type InsertTaskDiscussionLink,
+  inboundEmails, type InboundEmail, type NewInboundEmail
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, ne, or, gte, lt, isNull } from "drizzle-orm";
@@ -36,6 +37,11 @@ export interface IStorage {
   updateColleague(id: number, updates: Partial<InsertColleague>): Promise<Colleague | undefined>;
   deleteColleague(id: number): Promise<void>;
   backfillColleagueSlugs(): Promise<void>;
+
+  // Email intake log
+  startInboundEmail(row: NewInboundEmail): Promise<InboundEmail | undefined>;
+  finishInboundEmail(id: number, updates: Partial<NewInboundEmail>): Promise<void>;
+  getInboundEmails(limit: number): Promise<InboundEmail[]>;
 
   // Discussion Items
   getDiscussionItems(filters?: { colleagueId?: number, status?: string, archived?: boolean }): Promise<DiscussionItem[]>;
@@ -406,6 +412,23 @@ export class DatabaseStorage implements IStorage {
 
   async deleteTaskDiscussionLink(id: number): Promise<void> {
     await db.delete(taskDiscussionLinks).where(eq(taskDiscussionLinks.id, id));
+  }
+
+  // =============================================================================
+  // EMAIL INTAKE LOG
+  // =============================================================================
+  /** Records an email as it arrives; returns undefined if its MessageID was seen before. */
+  async startInboundEmail(row: NewInboundEmail): Promise<InboundEmail | undefined> {
+    const [created] = await db.insert(inboundEmails).values(row).onConflictDoNothing({ target: inboundEmails.messageId }).returning();
+    return created;
+  }
+
+  async finishInboundEmail(id: number, updates: Partial<NewInboundEmail>): Promise<void> {
+    await db.update(inboundEmails).set(updates).where(eq(inboundEmails.id, id));
+  }
+
+  async getInboundEmails(limit: number): Promise<InboundEmail[]> {
+    return await db.select().from(inboundEmails).orderBy(desc(inboundEmails.receivedAt)).limit(limit);
   }
 }
 

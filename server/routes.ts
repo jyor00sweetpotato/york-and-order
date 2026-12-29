@@ -4,6 +4,7 @@ import { storage } from "./storage";
 import { api } from "@shared/routes";
 import { z } from "zod";
 import { registerMcp } from "./mcp";
+import { registerInboundEmail } from "./inbound-email";
 
 // IDs are Postgres `serial` (int4) columns.
 const MAX_PG_INT = 2147483647;
@@ -60,6 +61,12 @@ export async function registerRoutes(
 ): Promise<Server> {
   // Claude connector (MCP); registered before the static catch-all.
   registerMcp(app);
+  // Email intake (Postmark inbound webhook); also before the static catch-all.
+  registerInboundEmail(app);
+
+  app.get(api.inboundEmails.list.path, async (_req, res) => {
+    res.json(await storage.getInboundEmails(50));
+  });
 
   // =============================================================================
   // STATS

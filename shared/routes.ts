@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { insertTodoSchema, insertColleagueSchema, insertDiscussionItemSchema, insertSettingSchema, insertTaskRelationshipSchema, insertTaskDiscussionLinkSchema, todos, colleagues, discussionItems, settings, taskRelationships, taskDiscussionLinks } from './schema';
+import { insertTodoSchema, insertColleagueSchema, insertDiscussionItemSchema, insertSettingSchema, insertTaskRelationshipSchema, insertTaskDiscussionLinkSchema, todos, colleagues, discussionItems, settings, taskRelationships, taskDiscussionLinks, inboundEmails } from './schema';
 
 export const errorSchemas = {
   validation: z.object({
@@ -15,6 +15,19 @@ export const errorSchemas = {
 };
 
 export const api = {
+  // =============================================================================
+  // EMAIL INTAKE LOG (read-only; the webhook itself lives at /inbound/email/<secret>)
+  // =============================================================================
+  inboundEmails: {
+    list: {
+      method: 'GET' as const,
+      path: '/api/inbound-emails',
+      responses: {
+        200: z.array(z.custom<typeof inboundEmails.$inferSelect>()),
+      },
+    },
+  },
+
   // =============================================================================
   // TODOS
   // =============================================================================

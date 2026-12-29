@@ -7,7 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Settings, Plus, X, Tag, Users, Loader2, ListTodo, MessageSquare } from "lucide-react";
+import { Settings, Plus, X, Tag, Users, Loader2, ListTodo, MessageSquare, Mail } from "lucide-react";
+import { EmailImportsList } from "@/components/EmailImportsList";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 
@@ -270,6 +271,10 @@ export default function SettingsView() {
             <MessageSquare className="w-4 h-4 mr-2" />
             1:1 Discussions
           </TabsTrigger>
+          <TabsTrigger value="email" className="rounded-lg" data-testid="tab-email-imports">
+            <Mail className="w-4 h-4 mr-2" />
+            Email imports
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="todos" className="space-y-6">
@@ -289,6 +294,10 @@ export default function SettingsView() {
             description="Track the progress of your 1:1 discussion topics"
             icon={MessageSquare}
           />
+        </TabsContent>
+
+        <TabsContent value="email" className="space-y-6">
+          <EmailImportsList />
         </TabsContent>
       </Tabs>
     </div>

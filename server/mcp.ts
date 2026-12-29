@@ -4,9 +4,12 @@ import { z } from "zod";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { storage } from "./storage";
-import { insertTodoSchema, STRATEGIC_IMPACTS, type Todo, type Colleague } from "@shared/schema";
-import { REPEAT_RULE_PATTERN, describeRepeatRule, firstOccurrence } from "@shared/recurrence";
-import { getSuggestedCategory } from "@shared/deadline-validation";
+import { insertTodoSchema, STRATEGIC_IMPACTS, type Todo } from "@shared/schema";
+import { REPEAT_RULE_PATTERN } from "@shared/recurrence";
+import {
+  TIMEZONE, DATE, localMidnight, ymd, suggestedCategory, formatDay, describeTodo,
+  categories, findColleague, createTask,
+} from "./task-intake";
 
 /**
  * MCP endpoint so Claude (as a custom connector) can add and manage tasks and 1:1 topics.
@@ -15,59 +18,6 @@ import { getSuggestedCategory } from "@shared/deadline-validation";
  * the endpoint is off unless MCP_SECRET is set (32+ characters), and any other path
  * under /mcp gets a plain 404. Stateless: a fresh server per request.
  */
-
-// Due dates are calendar days in Joe's timezone, stored as that day's local midnight,
-// the same way the web app stores dates picked in the browser.
-const TIMEZONE = process.env.APP_TIMEZONE || "America/New_York";
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-
-function tzOffsetMs(at: Date): number {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone: TIMEZONE, hourCycle: "h23",
-      year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit",
-    }).formatToParts(at).map((p) => [p.type, p.value]),
-  );
-  const asUtc = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute, +parts.second);
-  return asUtc - Math.floor(at.getTime() / 1000) * 1000;
-}
-
-/** "2026-12-16" -> the instant of local midnight on that day in TIMEZONE. */
-function localMidnight(ymd: string): Date {
-  const [y, m, d] = ymd.split("-").map(Number);
-  const guess = Date.UTC(y, m - 1, d);
-  // Estimate with the offset at UTC midnight, then use the offset at that estimate (exact across DST changes).
-  const estimate = guess - tzOffsetMs(new Date(guess));
-  return new Date(guess - tzOffsetMs(new Date(estimate)));
-}
-
-/** A Date whose UTC fields read as the wall-clock time in TIMEZONE (the server runs in UTC). */
-function wallClock(at: Date): Date {
-  return new Date(at.getTime() + tzOffsetMs(at));
-}
-
-function ymd(at: Date): string {
-  return wallClock(at).toISOString().slice(0, 10);
-}
-
-function suggestedCategory(deadline: Date): string {
-  return getSuggestedCategory(wallClock(deadline), wallClock(new Date()));
-}
-
-function formatDay(at: Date): string {
-  return new Intl.DateTimeFormat("en-US", { timeZone: TIMEZONE, weekday: "short", month: "short", day: "numeric" }).format(at);
-}
-
-function describeTodo(t: Todo): string {
-  const bits = [t.category];
-  if (t.deadline) bits.push(`due ${formatDay(new Date(t.deadline))}`);
-  if (t.strategicImpact) bits.push(`${t.strategicImpact} impact`);
-  if (t.estimatedHours != null) bits.push(`~${t.estimatedHours}h`);
-  const repeat = describeRepeatRule(t.repeatRule);
-  if (repeat) bits.push(repeat.toLowerCase());
-  if (t.isCompleted && t.completedAt) bits.push(`done ${formatDay(new Date(t.completedAt))}`);
-  return `#${t.id} ${t.title} (${bits.join(", ")})`;
-}
 
 function todoJson(t: Todo) {
   return {
@@ -97,18 +47,6 @@ const REPEAT_HELP =
   "Repeat rule: 'daily', 'weekdays' (Mon-Fri), 'weekly:<0-6>' (0=Sunday ... 3=Wednesday ... 6=Saturday), or 'monthly:<1-31>'. " +
   "Completing a repeating task automatically adds the next one.";
 
-async function categories(): Promise<string[]> {
-  return (await storage.getSettings("todo_category")).map((s) => s.value);
-}
-
-async function findColleague(nameOrSlug: string): Promise<Colleague | string> {
-  const all = await storage.getColleagues();
-  const q = nameOrSlug.trim().toLowerCase();
-  const found = all.find((c) => c.slug === q) ?? all.find((c) => c.name.toLowerCase() === q)
-    ?? (all.filter((c) => c.name.toLowerCase().startsWith(q)).length === 1 ? all.find((c) => c.name.toLowerCase().startsWith(q)) : undefined);
-  return found ?? `No colleague matches "${nameOrSlug}". Colleagues: ${all.map((c) => c.name).join(", ")}.`;
-}
-
 function buildServer(): McpServer {
   const server = new McpServer(
     { name: "joes-list", version: "1.0.0" },
@@ -137,39 +75,17 @@ function buildServer(): McpServer {
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   }, async (args) => {
-    const valid = await categories();
-    if (args.priority && !valid.includes(args.priority)) return fail(`Unknown priority "${args.priority}". Use one of: ${valid.join(", ")}.`);
-
-    let deadline = args.due_date ? localMidnight(args.due_date) : undefined;
-    if (!deadline && args.repeat) {
-      const first = firstOccurrence(args.repeat, wallClock(new Date()));
-      if (first) deadline = localMidnight(first.toISOString().slice(0, 10));
-    }
-
-    let category = args.priority ?? (deadline ? suggestedCategory(deadline) : "This Week");
-    let note = "";
-    if (deadline && args.priority && !["ASAP", "Parking Lot"].includes(args.priority)) {
-      const fits = suggestedCategory(deadline);
-      if (fits !== args.priority) {
-        category = fits;
-        note = ` Priority set to ${fits} to match the due date.`;
-      }
-    }
-
-    const parsed = insertTodoSchema.safeParse({
+    const result = await createTask({
       title: args.title,
-      description: args.description?.trim() || "Added from a Claude conversation.",
-      type: "professional",
-      category,
-      deadline,
-      strategicImpact: args.strategic_impact ?? null,
-      estimatedHours: args.estimated_hours ?? null,
-      repeatRule: args.repeat ?? null,
-    });
-    if (!parsed.success) return fail(parsed.error.errors.map((e) => `${e.path.join(".")}: ${e.message}`).join("; "));
-
-    const todo = await storage.createTodo(parsed.data);
-    return text(`Added ${describeTodo(todo)}.${note}`, todoJson(todo));
+      description: args.description,
+      priority: args.priority,
+      dueDate: args.due_date,
+      impact: args.strategic_impact,
+      hours: args.estimated_hours,
+      repeat: args.repeat,
+    }, "Added from a Claude conversation.");
+    if (!result.ok) return fail(result.error);
+    return text(`Added ${describeTodo(result.todo)}.${result.note ? " " + result.note : ""}`, todoJson(result.todo));
   });
 
   server.registerTool("list_tasks", {
